@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="58" viewBox="0 0 72 58">
+<g fill="none" stroke="#33364d" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+<path d="M17 21 L14 4 L27 11.5 C33 9.5 40 9.5 46 11.5 L59 4 L56 21 C61 32 57 44 47 49 C40 52.5 33 52.5 26 49 C16 44 12 32 17 21" />
+<path d="M18.5 16 L17 8.5 L24 12.8 M54.5 16 L56 8.5 L49 12.8" stroke-width="1" opacity="0.75"/>
+<path d="M31.5 11 L33 20 M36.5 10.5 L36.5 21 M41.5 11 L40 20" />
+<path d="M14.5 32 L22 33.5 M15.5 37.5 L22 37.5 M58.5 32 L51 33.5 M57.5 37.5 L51 37.5" />
+<path d="M23 27 L33 28.2 M40 28.2 L50 27" stroke-width="1.8"/>
+<path d="M24 27.5 C24.5 32.5 31.5 33.5 32.8 28.4 M49 27.5 C48.5 32.5 41.5 33.5 40.2 28.4" />
+<ellipse cx="28.8" cy="29.8" rx="1.5" ry="2" fill="#33364d" stroke="none"/><ellipse cx="44.2" cy="29.8" rx="1.5" ry="2" fill="#33364d" stroke="none"/>
+<path d="M34.3 36 L38.7 36 L36.5 38.8 Z" fill="#33364d"/>
+<path d="M36.5 38.8 L36.5 41.5 M36.5 41.5 C34.5 41.5 32 42.3 30.5 44 M36.5 41.5 C38.5 41.5 41 42.3 42.5 44" />
+<path d="M25 39 L6 36.5 M25 41.5 L7 43.5 M48 39 L67 36.5 M48 41.5 L66 43.5" stroke-width="1" opacity="0.75"/>
+</g>
+</svg>
