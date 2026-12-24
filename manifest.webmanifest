@@ -1,7 +1,7 @@
 {
   "name": "Cat Cares",
   "short_name": "Cat Cares",
-  "description": "Look after two cats at home, until one goes missing and it turns into a gentle mystery across Perth.",
+  "description": "Look after two cats at home. They have opinions.",
   "lang": "en-AU",
   "start_url": "./",
   "scope": "./",
