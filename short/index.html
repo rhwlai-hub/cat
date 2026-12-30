@@ -224,13 +224,15 @@ for(const f of PICS.flatMap(p=>p.f)){const i=new Image();i.src=f+'.webp'}
 // Sound
 // One piece of music for the whole short, and the pictures keep to it. A tap ahead carries it to the new picture's place.
 const START=PICS.map((p,i)=>PICS.slice(0,i).reduce((n,q)=>n+q.s,0));
+// A little louder than the game's own music (30 Dec): 3 dB over the credits before it, and as far as it goes without crackling.
+const LOUD=1.07;
 let ac,bus,score,live=null;
 function wake(){ if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();bus=ac.createGain();bus.connect(ac.destination);
   fetch('score.mp3').then(r=>r.arrayBuffer()).then(a=>new Promise((y,n)=>ac.decodeAudioData(a,y,n))).then(b=>{score=b;if(playing)music()}).catch(()=>{})}
   ac.resume(); bus.gain.value=volume }
 function hush(){ if(live){live.g.gain.setTargetAtTime(0,ac.currentTime,.07);live.s.stop(ac.currentTime+.5);live=null} }
 function music(){ if(!score)return; hush(); const s=ac.createBufferSource(),g=ac.createGain(),at=START[cur]+t,n=ac.currentTime; s.buffer=score;s.connect(g).connect(bus);
-  g.gain.setValueAtTime(at>0?0:.9,n);g.gain.linearRampToValueAtTime(.9,n+.04);s.start(n,at);live={s,g,zero:n-at} }
+  g.gain.setValueAtTime(at>0?0:LOUD,n);g.gain.linearRampToValueAtTime(LOUD,n+.04);s.start(n,at);live={s,g,zero:n-at} }
 // Where the pictures are: the music's own place while it plays, and the clock's otherwise.
 function follow(){ if(!score||ac.state!=='running')return; const m=live?ac.currentTime-live.zero-START[cur]:NaN; if(Math.abs(m-t)<.2)t=Math.max(0,m);else music() }
 
@@ -307,7 +309,7 @@ function play(i){ wake();panel.hidden=true;$('ui').hidden=$('num').hidden=false;
 function menu(html){ playing=false;panel.innerHTML=html;panel.hidden=false;$('ui').hidden=$('num').hidden=true }
 const two=(go,other)=>`<div class="row go"><button id="go">${go}</button><button id="other">${other}</button></div>`;
 function done(){ playing=false;if(ac){hush();ac.suspend()}parent.postMessage('short-done',location.origin) }
-function start(){ show(0);menu(`<h1>The Quokka Smiles Last!</h1><p>A comic. Tap a picture to move on.</p>`+two('Play','Skip'));$('go').onclick=()=>play(0);$('other').onclick=done }
+function start(){ show(0);menu(`<p>A comic. Tap a picture to move on.</p>`+two('Play','Skip'));$('go').onclick=()=>play(0);$('other').onclick=done }
 function pause(){ menu(two('Carry on','Skip'));if(ac)ac.suspend();$('go').onclick=()=>play();$('other').onclick=done }
 function end(rang){ menu(`<h1>The end of No. 27</h1>`+two('Carry on','Watch again'));if(ac&&!rang)hush();$('go').onclick=done;$('other').onclick=()=>play(0) }
 addEventListener('message',e=>{if(e.source===parent&&e.data==='short-pause'&&playing)pause()});
