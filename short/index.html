@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-AU"><head><!-- The comic after the credits (27 Dec), played in a frame by src/view/short.ts, which gives it #large and #volume and waits to hear "short-done". docs/story-days.md. --><meta charset="utf-8"><title>Cat Cares</title>
+<html lang="en-AU"><head><!-- The comic after the credits (27 Dec), played in a frame by src/view/short.ts, which gives it #large, #volume and the game's own speaker, and waits to hear "short-done". docs/story-days.md. --><meta charset="utf-8"><title>Cat Cares</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 @font-face{font-family:Bangers;src:url(bangers.woff2)}
@@ -17,20 +17,14 @@ html,body{margin:0;height:100%;background:#17131c;overflow:hidden;font:700 16px/
 @keyframes pop{from{transform:scale(.8);opacity:0}}
 button{font:700 16px/1 "Comic Neue",sans-serif;color:#2b2430;background:#fffdf3;border:2.5px solid #2b2430;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
 button:focus-visible{outline:3px solid #2f8fd0;outline-offset:2px}
-button.on{background:#ffe14d}
-#ui{position:absolute;right:calc(10px + var(--r));bottom:calc(8px + var(--b));display:flex;gap:8px;align-items:center}
-#ui button{background:#fffdf3e0}
-#num{position:absolute;left:calc(12px + var(--l));bottom:calc(10px + var(--b));background:#17131cb0;color:#fff;border-radius:8px;padding:5px 9px;font-size:14px}
 #panel{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#17131cc9;color:#fffdf3;text-align:center;padding:10px calc(16px + var(--r)) 10px calc(16px + var(--l))}
 #panel h1{font:400 36px/1.05 Bangers,sans-serif;letter-spacing:2px;margin:0;color:#ffe14d}
-#panel p{margin:0;max-width:34em}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:470px}
 .row.go{gap:12px}.go button{font-size:19px;padding:0 24px}.go button:first-child{background:#ffe14d}
 [hidden]{display:none!important}
 </style></head><body>
 <div id="stage"><div id="pic"></div><div id="words" aria-live="polite"></div><div id="wipe" hidden aria-hidden="true"></div>
-<div id="num"></div><div id="ui"><button id="pause">Pause</button><button id="skip">Skip</button></div>
-<div id="panel"></div></div>
+<div id="panel" hidden></div></div>
 <script>
 {
 // Every picture: its file (or files, shared out evenly), its seconds and its words.
@@ -218,20 +212,26 @@ for(const a of Object.values(ACTS)){a.pics=a.files.map(f=>{const i=new Image();i
 const $=i=>document.getElementById(i),stage=$('stage'),pic=$('pic'),words=$('words'),panel=$('panel');
 // What Options says, as the game hands it over.
 const asked=new URLSearchParams(location.hash.slice(1)),large=asked.get('large')==='1',volume=Math.min(1,Math.max(0,+(asked.get('volume')??1)));
-let cur=-1,t=0,last=0,playing=false,shown='',W=0,H=0,k=1;
-for(const f of PICS.flatMap(p=>p.f)){const i=new Image();i.src=f+'.webp'}
+// What the game lends it (short.ts): the speaker that's already playing, as an iPhone lets a new one make no sound before a tap; and whether the phone's upright.
+const lent=window.frameElement?.lent;
+let cur=-1,t=0,last=0,playing=false,resting=false,shown='',W=0,H=0,k=1;
+const fetched=PICS.flatMap(p=>p.f).map(f=>{const i=new Image();i.src=f+'.webp';return i});
 
 // Sound
 // One piece of music for the whole short, and the pictures keep to it. A tap ahead carries it to the new picture's place.
 const START=PICS.map((p,i)=>PICS.slice(0,i).reduce((n,q)=>n+q.s,0));
 // A little louder than the game's own music (30 Dec): 3 dB over the credits before it, and as far as it goes without crackling.
 const LOUD=1.07;
-let ac,bus,score,live=null;
-function wake(){ if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();bus=ac.createGain();bus.connect(ac.destination);
-  fetch('score.mp3').then(r=>r.arrayBuffer()).then(a=>new Promise((y,n)=>ac.decodeAudioData(a,y,n))).then(b=>{score=b;if(playing)music()}).catch(()=>{})}
-  ac.resume(); bus.gain.value=volume }
+let ac,bus,score,live=null,woken=0;
+/** The music, sent for: over once it's here, or if it can't be. */
+function fetchScore(){ if(!volume)return; ac=lent?.speaker||new (window.AudioContext||window.webkitAudioContext)();bus=ac.createGain();bus.gain.value=volume;bus.connect(ac.destination);
+  return fetch('score.mp3').then(r=>r.arrayBuffer()).then(a=>new Promise((y,n)=>ac.decodeAudioData(a,y,n))).then(b=>{score=b}).catch(()=>{}) }
+/** The game sends its speaker to sleep whenever a tap lands on this page and not on it: woken again. */
+function wake(tapped){ const now=performance.now();if(ac&&ac.state!=='running'&&(tapped||now-woken>500)){woken=now;ac.resume().catch(()=>{})} }
+/** Out of sight, or held upright under the "turn your phone" note, it waits, and goes on by itself. */
+function mind(){ const rest=document.hidden||!!lent?.upright.matches; if(rest===resting)return; resting=rest; if(ac)(rest?ac.suspend():ac.resume()).catch(()=>{}) }
 function hush(){ if(live){live.g.gain.setTargetAtTime(0,ac.currentTime,.07);live.s.stop(ac.currentTime+.5);live=null} }
-function music(){ if(!score)return; hush(); const s=ac.createBufferSource(),g=ac.createGain(),at=START[cur]+t,n=ac.currentTime; s.buffer=score;s.connect(g).connect(bus);
+function music(){ hush(); const s=ac.createBufferSource(),g=ac.createGain(),at=START[cur]+t,n=ac.currentTime; s.buffer=score;s.connect(g).connect(bus);
   g.gain.setValueAtTime(at>0?0:LOUD,n);g.gain.linearRampToValueAtTime(LOUD,n+.04);s.start(n,at);live={s,g,zero:n-at} }
 // Where the pictures are: the music's own place while it plays, and the clock's otherwise.
 function follow(){ if(!score||ac.state!=='running')return; const m=live?ac.currentTime-live.zero-START[cur]:NaN; if(Math.abs(m-t)<.2)t=Math.max(0,m);else music() }
@@ -246,7 +246,7 @@ function fit(){ const vw=innerWidth,vh=innerHeight,side=matchMedia('(pointer:coa
 addEventListener('resize',fit);
 
 const X=x=>W/2+(x-400)*k,Y=y=>H/2+(y-180)*k;
-function show(i){ cur=i;t=0;shown='';pic.replaceChildren();words.replaceChildren();$('num').textContent=`${i+1} of ${PICS.length}`; draw() }
+function show(i){ cur=i;t=0;shown='';pic.replaceChildren();words.replaceChildren();draw() }
 function draw(){ const p=PICS[cur],n=Math.min(p.f.length-1,Math.floor(t/p.s*p.f.length)),part=p.s/p.f.length;
   let img=pic.firstChild; const act=ACTS[p.act];
   if(act&&act.ready()){ if(!img||img.tagName!=='CANVAS'){img=document.createElement('canvas');img.width=1600;img.height=720;img.style.width=800*k+'px';pic.replaceChildren(img)}
@@ -303,23 +303,20 @@ function pencil(e,s,w,h,to){ const u=H/360,R=dice(s.t+'!'),r=(a,b)=>a+(b-a)*R(),
   // the line: pressed harder here and there, gone over twice, with the paper's grain in it
   for(const l of lines)for(let pass=0;pass<2;pass++){ const f1=r(0,6),f2=r(0,6),off=pass?r(.35,.7)*u*(R()<.5?-1:1):0; let run=0; for(let i=1;i<l.length;i++){const [ax,ay]=l[i-1],[bx,by]=l[i],L=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.ceil(L/(.55*u)));for(let j=0;j<n;j++){const q=j/n;run+=L/n;const press=.82+.2*Math.sin(run/(23*u)+f1)+.12*Math.sin(run/(7*u)+f2);c.globalAlpha=pass?.4:r(.6,.95);c.fillStyle=R()<.12?'#5b5260':'#2b2430';c.beginPath();c.arc(ax+(bx-ax)*q+r(-.22,.22)*u-off*(by-ay)/(L||1),ay+(by-ay)*q+r(-.22,.22)*u+off*(bx-ax)/(L||1),(pass?.65:1.3)*u*press*r(.86,1.1),0,6.3);c.fill()}} }
   c.globalAlpha=1 }
-function tick(now){ const dt=Math.min(.1,(now-last)/1000);last=now; if(playing){t+=dt;follow();const over=t-PICS[cur].s; if(over>=0)next(over);else draw()} requestAnimationFrame(tick) }
+function tick(now){ const dt=Math.min(.1,(now-last)/1000);last=now;mind(); if(playing&&!resting){wake();t+=dt;follow();const over=t-PICS[cur].s; if(over>=0)next(over);else draw()} requestAnimationFrame(tick) }
 function next(over){ if(cur+1<PICS.length){show(cur+1);if(over>0)t=over}else end(over>=0) }
-function play(i){ wake();panel.hidden=true;$('ui').hidden=$('num').hidden=false; if(i!=null)show(i); playing=true }
-function menu(html){ playing=false;panel.innerHTML=html;panel.hidden=false;$('ui').hidden=$('num').hidden=true }
-const two=(go,other)=>`<div class="row go"><button id="go">${go}</button><button id="other">${other}</button></div>`;
-function done(){ playing=false;if(ac){hush();ac.suspend()}parent.postMessage('short-done',location.origin) }
-function start(){ show(0);menu(`<p>A comic. Tap a picture to move on.</p>`+two('Play','Skip'));$('go').onclick=()=>play(0);$('other').onclick=done }
-function pause(){ menu(two('Carry on','Skip'));if(ac)ac.suspend();$('go').onclick=()=>play();$('other').onclick=done }
-function end(rang){ menu(`<h1>The end of No. 27</h1>`+two('Carry on','Watch again'));if(ac&&!rang)hush();$('go').onclick=done;$('other').onclick=()=>play(0) }
-addEventListener('message',e=>{if(e.source===parent&&e.data==='short-pause'&&playing)pause()});
-$('pause').onclick=e=>{e.stopPropagation();pause()};$('skip').onclick=e=>{e.stopPropagation();done()};
-stage.addEventListener('click',e=>{if(playing&&!e.target.closest('button,#panel'))next()});
+function play(){ panel.hidden=true;show(0);playing=true }
+function done(){ playing=false;if(ac)hush();parent.postMessage('short-done',location.origin) }
+function end(rang){ playing=false;panel.innerHTML=`<h1>The end of No. 27</h1><div class="row go"><button id="go">Carry on</button><button id="other">Watch again</button></div>`;panel.hidden=false;if(ac&&!rang)hush();$('go').onclick=done;$('other').onclick=play }
+stage.addEventListener('click',e=>{if(playing&&!e.target.closest('button,#panel')){wake(true);next()}});
 addEventListener('keydown',e=>{if(!playing||e.target.closest?.('button'))return;if(e.key===' '||e.key==='ArrowRight')next();if(e.key==='ArrowLeft')show(Math.max(0,cur-1))});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
+document.addEventListener('visibilitychange',mind);
 window.at=s=>{t=s;draw()};
 window.sync=()=>live&&{pictures:START[cur]+t,music:ac.currentTime-live.zero};
-window.shot=(i,s)=>{playing=false;panel.hidden=true;$('ui').hidden=$('num').hidden=false;show(i);t=s;draw()};
-document.fonts.ready.then(fit);fit();start();requestAnimationFrame(tick);
+window.shot=(i,s)=>{playing=false;panel.hidden=true;show(i);t=s;draw()};
+document.fonts.ready.then(fit);fit();requestAnimationFrame(tick);
+// It plays by itself (31 Dec): once the music and the first picture are here, and after four seconds without them.
+const here=Promise.all([fetchScore(),fetched[0].decode().catch(()=>{}),document.fonts.ready]);
+Promise.race([here,new Promise(go=>setTimeout(go,4000))]).then(play);
 }
 </script></body></html>
